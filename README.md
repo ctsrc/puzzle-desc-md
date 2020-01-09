@@ -20,7 +20,7 @@ aoc-puzzle-desc-md path/to/fragment.htm
 or via cargo
 
 ```bash
-cargo run --bin aoc-puzzle-desc-md -- path/to/fragment.htm
+cargo run -- path/to/fragment.htm
 ```
 
 ### Output Markdown with Rust docstring prefixes on every line
@@ -32,5 +32,5 @@ aoc-puzzle-desc-md --docstring-format path/to/fragment.htm
 or via cargo
 
 ```bash
-cargo run --bin aoc-puzzle-desc-md -- --docstring-format path/to/fragment.htm
+cargo run -- --docstring-format path/to/fragment.htm
 ```
