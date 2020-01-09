@@ -5,6 +5,8 @@
 Convert [AoC'19 Puzzle Description HTML fragments](https://github.com/ctsrc/aoc-2019/tree/html_fragments)
 to Markdown.
 
+See also: [Advent of Code 2019 Solutions](https://github.com/ctsrc/aoc-2019).
+
 ## Usage
 
 Markdown output is written to stdout. Use shell redirection features to write or append the output to a file.
