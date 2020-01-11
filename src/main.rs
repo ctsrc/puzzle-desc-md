@@ -165,12 +165,10 @@ fn main () -> std::io::Result<()>
       assert_eq!(li_closing_tag, "</li>");
 
       let mut chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::Li)];
-      println!("Chunk-e Lee: {:?}", chunks);
       let mut prev_repr = PartRepr::Either;
       let children = split_text_at_outermost_tag_boundaries(line);
       for child in children
       {
-        println!("Is Chunk-e home? {:?}", chunks);
         let cur_repr = if
           child.starts_with("<p>") ||
           child.starts_with("<pre><code>") ||
@@ -286,10 +284,12 @@ fn main () -> std::io::Result<()>
 
   assert_eq!(parsing_stack_open_tags.len(), 0);
 
+  /*
   for line in &md_lines
   {
     println!("{:?}", line);
   }
+  */
 
   let md_lines = wrap(&mut md_lines);
 
@@ -315,25 +315,15 @@ fn wrap<'a> (md_lines: &Vec<Line<'a>>) -> Vec<Vec<&'a str>>
   let mut parsing_stack = ParsingStackSecondPass::new();
   let mut wrapped: Vec<Vec<&'a str>> = vec![];
 
-  //wrapped.push(md_lines.remove(0));
-  //wrapped.push(md_lines.remove(0));
-
   for line in md_lines
   {
-    println!("--- LINE. Parsing stack: {:?}", parsing_stack);
+    //println!("--- LINE. Parsing stack: {:?}", parsing_stack);
 
     if line.is_empty()
     {
       wrapped.push(vec![]);
       continue;
     }
-
-    /*
-    if line.contains(&Chunk::MarkdownFormatting(MarkdownFormatting::Li))
-    {
-      panic!("OH YEEEAH!");
-    }
-    */
 
     if line[0] == Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeBegin)
     {
