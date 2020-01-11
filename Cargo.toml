@@ -8,7 +8,7 @@ repository = "https://github.com/ctsrc/puzzle-desc-md"
 version = "0.8.0"
 authors = ["Erik Nordstrøm <erik@nordstroem.no>"]
 categories = ["command-line-utilities", "development-tools", "science"]
-keywords = ["aoc", "advent-of-code", "aoc2019", "advent-of-code-2019", "programming-puzzles"]
+keywords = ["aoc", "advent-of-code", "aoc2019", "programming-puzzles"]
 edition = "2018"
 
 [dependencies]
