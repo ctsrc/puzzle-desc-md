@@ -44,6 +44,68 @@ const MD_LI_CONTINUES:   &'static str = "    ";
 const MD_PRE_CODE_BEGIN: &'static str = "```text";
 const MD_PRE_CODE_END:   &'static str = "```";
 
+#[derive(PartialEq, Copy, Clone, Debug)]
+enum MarkdownFormatting
+{
+  Em,
+  Code,
+  CodeLt,
+  CodeGt,
+  ATextBegin,
+  ATextEnd,
+  AURLBegin,
+  AURLEnd,
+  Li,
+  LiContinues,
+  PreCodeBegin,
+  PreCodeEnd,
+}
+
+impl Into<&str> for MarkdownFormatting
+{
+  fn into (self) -> &'static str
+  {
+    match self
+    {
+      Self::Em => MD_EM,
+      Self::Code => MD_CODE,
+      Self::CodeLt => MD_CODE_LT,
+      Self::CodeGt => MD_CODE_GT,
+      Self::ATextBegin => MD_A_TEXT_BEGIN,
+      Self::ATextEnd => MD_A_TEXT_END,
+      Self::AURLBegin => MD_A_URL_BEGIN,
+      Self::AURLEnd => MD_A_URL_END,
+      Self::Li => MD_LI,
+      Self::LiContinues => MD_LI_CONTINUES,
+      Self::PreCodeBegin => MD_PRE_CODE_BEGIN,
+      Self::PreCodeEnd => MD_PRE_CODE_END,
+    }
+  }
+}
+
+#[derive(PartialEq, Copy, Clone, Debug)]
+enum Chunk<'a>
+{
+  TextNode(&'a str),
+  MarkdownFormatting(MarkdownFormatting),
+  AHrefURL(&'a str),
+}
+
+impl<'a> Into<&'a str> for Chunk<'a>
+{
+  fn into (self) -> &'a str
+  {
+    match self
+    {
+      Self::TextNode(s) => s,
+      Self::MarkdownFormatting(mf) => mf.into(),
+      Self::AHrefURL(s) => s,
+    }
+  }
+}
+
+type Line<'a> = Vec<Chunk<'a>>;
+
 type ParsingStackOpenTags = Vec<TagToken>;
 
 #[derive(PartialEq)]
@@ -70,13 +132,13 @@ fn main () -> std::io::Result<()>
   let (html_frag_str, article_closing_tag) = html_frag_str.split_at(html_frag_str.len() - 10);
   assert_eq!(article_closing_tag, "</article>");
 
-  let mut md_lines: Vec<Vec<&str>> = vec![];
+  let mut md_lines: Vec<Line> = vec![];
 
   // TODO: Since we ended up using regexes in one place only, replace use of regex with simple find.
   let heading_re = Regex::new("^<h2[^>]*>--- (.*) ---</h2>").unwrap();
   let heading_cap = heading_re.captures_iter(html_frag_str).next().unwrap();
   let heading = format!("### {}", &heading_cap[1]);
-  md_lines.push(vec![&heading]);
+  md_lines.push(vec![Chunk::TextNode(&heading)]);
   let html_frag_str = &html_frag_str[heading_cap[0].len()..];
 
   let mut parsing_stack_open_tags = vec![];
@@ -102,11 +164,13 @@ fn main () -> std::io::Result<()>
       let (line, li_closing_tag) = line[4..].split_at( line.len() - 4 - 5);
       assert_eq!(li_closing_tag, "</li>");
 
-      let mut md_chunk = vec![MD_LI];
+      let mut chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::Li)];
+      println!("Chunk-e Lee: {:?}", chunks);
       let mut prev_repr = PartRepr::Either;
       let children = split_text_at_outermost_tag_boundaries(line);
       for child in children
       {
+        println!("Is Chunk-e home? {:?}", chunks);
         let cur_repr = if
           child.starts_with("<p>") ||
           child.starts_with("<pre><code>") ||
@@ -114,8 +178,8 @@ fn main () -> std::io::Result<()>
         {
           if prev_repr == PartRepr::Oneline
           {
-            md_lines.push(md_chunk);
-            md_chunk = vec![MD_LI_CONTINUES];
+            md_lines.push(chunks);
+            chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::LiContinues)];
           }
 
           let (trim_start, trim_end) = if child.starts_with("<p>")
@@ -127,9 +191,9 @@ fn main () -> std::io::Result<()>
           else if child.starts_with("<pre><code>")
           {
             assert!(child.ends_with("</code></pre>"));
-            md_chunk.push(MD_PRE_CODE_BEGIN);
-            md_lines.push(md_chunk);
-            md_chunk = vec![MD_LI_CONTINUES];
+            chunks.push(Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeBegin));
+            md_lines.push(chunks);
+            chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::LiContinues)];
             parsing_stack_open_tags.push(TagToken::PreCode);
             (11, 13)
           }
@@ -137,9 +201,9 @@ fn main () -> std::io::Result<()>
           {
             assert!(child.ends_with("</code>"));
             // XXX: We consider <code> with <br> in them as they were PreCode.
-            md_chunk.push(MD_PRE_CODE_BEGIN);
-            md_lines.push(md_chunk);
-            md_chunk = vec![MD_LI_CONTINUES];
+            chunks.push(Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeBegin));
+            md_lines.push(chunks);
+            chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::LiContinues)];
             parsing_stack_open_tags.push(TagToken::PreCode);
             (6, 7)
           };
@@ -150,18 +214,18 @@ fn main () -> std::io::Result<()>
           {
             let subchild = &child[..fpos];
             child = &child[fpos + 4..];
-            md_chunk.append(&mut convert_inner_text_to_markdown(subchild, &mut parsing_stack_open_tags));
-            md_lines.push(md_chunk);
-            md_chunk = vec![MD_LI_CONTINUES];
+            chunks.append(&mut convert_inner_text_to_markdown(subchild, &mut parsing_stack_open_tags));
+            md_lines.push(chunks);
+            chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::LiContinues)];
           }
 
-          md_chunk.append(&mut convert_inner_text_to_markdown(child, &mut parsing_stack_open_tags));
+          chunks.append(&mut convert_inner_text_to_markdown(child, &mut parsing_stack_open_tags));
 
-          md_lines.push(md_chunk);
-          md_chunk = match parsing_stack_open_tags.pop()
+          md_lines.push(chunks);
+          chunks = match parsing_stack_open_tags.pop()
           {
-            Some(TagToken::P)       => vec![MD_LI_CONTINUES],
-            Some(TagToken::PreCode) => vec![MD_LI_CONTINUES, MD_PRE_CODE_END],
+            Some(TagToken::P)       => vec![Chunk::MarkdownFormatting(MarkdownFormatting::LiContinues)],
+            Some(TagToken::PreCode) => vec![Chunk::MarkdownFormatting(MarkdownFormatting::LiContinues), Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeEnd)],
             _ => unreachable!(),
           };
 
@@ -171,13 +235,13 @@ fn main () -> std::io::Result<()>
         {
           if prev_repr == PartRepr::Multiline
           {
-            md_lines.push(md_chunk);
-            md_chunk = vec![MD_LI_CONTINUES];
-            md_chunk.append(&mut convert_inner_text_to_markdown(child.trim_start(), &mut parsing_stack_open_tags));
+            md_lines.push(chunks);
+            chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::LiContinues)];
+            chunks.append(&mut convert_inner_text_to_markdown(child.trim_start(), &mut parsing_stack_open_tags));
           }
           else
           {
-            md_chunk.append(&mut convert_inner_text_to_markdown(child, &mut parsing_stack_open_tags));
+            chunks.append(&mut convert_inner_text_to_markdown(child, &mut parsing_stack_open_tags));
           }
           PartRepr::Oneline
         };
@@ -185,13 +249,13 @@ fn main () -> std::io::Result<()>
         prev_repr = cur_repr;
       }
 
-      md_lines.push(md_chunk);
+      md_lines.push(chunks);
     }
     else if line.starts_with("<pre><code>")
     {
       let line = &line[11..];
       md_lines.push(vec![]);
-      md_lines.push(vec![MD_PRE_CODE_BEGIN]);
+      md_lines.push(vec![Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeBegin)]);
 
       parsing_stack_open_tags.push(TagToken::PreCode);
       if line.ends_with("</code></pre>")
@@ -199,7 +263,7 @@ fn main () -> std::io::Result<()>
         let line = &line[..line.len() - 13];
         if line.len() > 0
           { md_lines.push(convert_inner_text_to_markdown(line, &mut parsing_stack_open_tags)); }
-        md_lines.push(vec![MD_PRE_CODE_END]);
+        md_lines.push(vec![Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeEnd)]);
         assert_eq!(parsing_stack_open_tags.pop().unwrap(), TagToken::PreCode);
       }
       else if line.len() > 0
@@ -212,7 +276,7 @@ fn main () -> std::io::Result<()>
       let line = &line[..line.len() - 13];
       if line.len() > 0
         { md_lines.push(convert_inner_text_to_markdown(line, &mut parsing_stack_open_tags)); }
-      md_lines.push(vec![MD_PRE_CODE_END]);
+      md_lines.push(vec![Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeEnd)]);
     }
     else
     {
@@ -221,6 +285,13 @@ fn main () -> std::io::Result<()>
   }
 
   assert_eq!(parsing_stack_open_tags.len(), 0);
+
+  for line in &md_lines
+  {
+    println!("{:?}", line);
+  }
+
+  let md_lines = wrap(&mut md_lines);
 
   for line in md_lines
   {
@@ -232,6 +303,64 @@ fn main () -> std::io::Result<()>
 
   Ok(())
 }
+
+/*
+ * Second pass.
+ */
+
+type ParsingStackSecondPass = Vec<TagToken>;
+
+fn wrap<'a> (md_lines: &Vec<Line<'a>>) -> Vec<Vec<&'a str>>
+{
+  let mut parsing_stack = ParsingStackSecondPass::new();
+  let mut wrapped: Vec<Vec<&'a str>> = vec![];
+
+  //wrapped.push(md_lines.remove(0));
+  //wrapped.push(md_lines.remove(0));
+
+  for line in md_lines
+  {
+    println!("--- LINE. Parsing stack: {:?}", parsing_stack);
+
+    if line.is_empty()
+    {
+      wrapped.push(vec![]);
+      continue;
+    }
+
+    /*
+    if line.contains(&Chunk::MarkdownFormatting(MarkdownFormatting::Li))
+    {
+      panic!("OH YEEEAH!");
+    }
+    */
+
+    if line[0] == Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeBegin)
+    {
+      parsing_stack.push(TagToken::PreCode);
+      wrapped.push(line.iter().map(|&chunk| chunk.into()).collect());
+      continue;
+    }
+
+    if parsing_stack.contains(&TagToken::PreCode)
+    {
+      if line[0] == Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeEnd)
+        { assert_eq!(parsing_stack.pop().unwrap(), TagToken::PreCode); }
+      wrapped.push(line.iter().map(|&chunk| chunk.into()).collect());
+      continue;
+    }
+
+    // TODO
+
+    wrapped.push(line.iter().map(|&chunk| chunk.into()).collect());
+  }
+
+  wrapped
+}
+
+/*
+ * First pass.
+ */
 
 fn split_text_at_outermost_tag_boundaries (text: &str) -> Vec<&str>
 {
@@ -260,7 +389,7 @@ fn split_text_at_outermost_tag_boundaries (text: &str) -> Vec<&str>
   ret
 }
 
-fn convert_inner_text_to_markdown<'a> (inner_text: &'a str, parsing_stack_open_tags: &mut ParsingStackOpenTags) -> Vec<&'a str>
+fn convert_inner_text_to_markdown<'a> (inner_text: &'a str, parsing_stack_open_tags: &mut ParsingStackOpenTags) -> Line<'a>
 {
   let mut ret = vec![];
   let mut inner_text = inner_text;
@@ -307,11 +436,12 @@ fn convert_inner_text_to_markdown<'a> (inner_text: &'a str, parsing_stack_open_t
 
     if tag_token == TagToken::A
     {
-      ret.push(MD_A_URL_BEGIN);
+      ret.push(Chunk::MarkdownFormatting(MarkdownFormatting::AURLBegin));
       let href_start_pos = opening_tag.find("href=\"").unwrap() + 6;
       let href_end_pos = href_start_pos + opening_tag[href_start_pos..].find("\"").unwrap();
-      ret.push(&opening_tag[href_start_pos..href_end_pos]);
-      ret.push(MD_A_URL_END);
+      ret.push(Chunk::AHrefURL(&opening_tag[href_start_pos..href_end_pos]));
+      // TODO: ^- Resolve relative URLs. Requires original URL that fragment came from (could hard-code that..).
+      ret.push(Chunk::MarkdownFormatting(MarkdownFormatting::AURLEnd));
     }
 
     inner_text = inner_text_remain;
@@ -322,7 +452,7 @@ fn convert_inner_text_to_markdown<'a> (inner_text: &'a str, parsing_stack_open_t
   ret
 }
 
-fn unescape<'a> (inner_text: &'a str, parsing_stack_open_tags: &ParsingStackOpenTags) -> Vec<&'a str>
+fn unescape<'a> (inner_text: &'a str, parsing_stack_open_tags: &ParsingStackOpenTags) -> Line<'a>
 {
   if parsing_stack_open_tags.contains(&TagToken::PreCode) || parsing_stack_open_tags.contains(&TagToken::Code)
   {
@@ -331,27 +461,27 @@ fn unescape<'a> (inner_text: &'a str, parsing_stack_open_tags: &ParsingStackOpen
 
     while let Some(fpos) = inner_text.find("&")
     {
-      ret.push(&inner_text[..fpos]);
+      ret.push(Chunk::TextNode(&inner_text[..fpos]));
       inner_text = &inner_text[fpos + 1..];
       let escape_code_end = inner_text.find(";").unwrap();
 
       ret.push(match &inner_text[..escape_code_end]
       {
-        "lt" => MD_CODE_LT,
-        "gt" => MD_CODE_GT,
+        "lt" => Chunk::MarkdownFormatting(MarkdownFormatting::CodeLt),
+        "gt" => Chunk::MarkdownFormatting(MarkdownFormatting::CodeGt),
         ec => panic!("Unknown escape code `{}'.", ec),
       });
 
       inner_text = &inner_text[escape_code_end + 1..];
     }
 
-    if inner_text.len() > 0 { ret.push(inner_text); }
+    if inner_text.len() > 0 { ret.push(Chunk::TextNode(inner_text)); }
 
     ret
   }
   else
   {
-    vec![inner_text]
+    vec![Chunk::TextNode(inner_text)]
   }
 }
 
@@ -360,15 +490,15 @@ fn get_tag_name (text: &str) -> &str
   &text[1..text.find(" ").unwrap_or(text.find(">").unwrap())]
 }
 
-fn push_md (ret: &mut Vec<&str>, tag_token: &TagToken, opening: bool)
+fn push_md (ret: &mut Line, tag_token: &TagToken, opening: bool)
 {
   match tag_token
   {
-    TagToken::Em       => ret.push(MD_EM),
+    TagToken::Em       => ret.push(Chunk::MarkdownFormatting(MarkdownFormatting::Em)),
     TagToken::IgnoreEm => (),
     TagToken::P        => unreachable!(), // not relevant in this context
-    TagToken::Code     => ret.push(MD_CODE),
-    TagToken::A        => ret.push(if opening { MD_A_TEXT_BEGIN } else { MD_A_TEXT_END }),
+    TagToken::Code     => ret.push(Chunk::MarkdownFormatting(MarkdownFormatting::Code)),
+    TagToken::A        => ret.push(Chunk::MarkdownFormatting(if opening { MarkdownFormatting::ATextBegin } else { MarkdownFormatting::ATextEnd })),
     TagToken::Span     => (), // we ignore the <span whatever=blah> opening and closing tags.
     TagToken::PreCode  => unreachable!(), // <pre><code> and </code></pre> is not relevant in this context
   }
