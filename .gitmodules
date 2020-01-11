@@ -1,4 +1,4 @@
 [submodule "html_fragments"]
 	path = html_fragments
-	url = git@github.com:ctsrc/aoc-2019.git
+	url = git@github.com:ctsrc/html-fragments-aoc-2019.git
 	branch = html_fragments
