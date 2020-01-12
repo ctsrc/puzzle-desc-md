@@ -269,8 +269,7 @@ fn main () -> std::io::Result<()>
     }
     else if line.ends_with("</code></pre>")
     {
-      let popped = parsing_stack_open_tags.pop().unwrap();
-      assert_eq!(popped, TagToken::PreCode);
+      assert_eq!(parsing_stack_open_tags.pop().unwrap(), TagToken::PreCode);
       let line = &line[..line.len() - 13];
       if line.len() > 0
         { md_lines.push(convert_inner_text_to_markdown(line, &mut parsing_stack_open_tags)); }
