@@ -30,18 +30,18 @@ enum TagToken {
     Span,
 }
 
-const MD_EM: &'static str = "*";
-const MD_CODE: &'static str = "`";
-const MD_CODE_LT: &'static str = "<";
-const MD_CODE_GT: &'static str = ">";
-const MD_A_TEXT_BEGIN: &'static str = "[";
-const MD_A_TEXT_END: &'static str = "]";
-const MD_A_URL_BEGIN: &'static str = "(";
-const MD_A_URL_END: &'static str = ")";
-const MD_LI: &'static str = "  - ";
-const MD_LI_CONTINUES: &'static str = "    ";
-const MD_PRE_CODE_BEGIN: &'static str = "```text";
-const MD_PRE_CODE_END: &'static str = "```";
+const MD_EM: &str = "*";
+const MD_CODE: &str = "`";
+const MD_CODE_LT: &str = "<";
+const MD_CODE_GT: &str = ">";
+const MD_A_TEXT_BEGIN: &str = "[";
+const MD_A_TEXT_END: &str = "]";
+const MD_A_URL_BEGIN: &str = "]";
+const MD_A_URL_END: &str = ")";
+const MD_LI: &str = "  - ";
+const MD_LI_CONTINUES: &str = "    ";
+const MD_PRE_CODE_BEGIN: &str = "```text";
+const MD_PRE_CODE_END: &str = "```";
 
 #[derive(PartialEq, Copy, Clone, Debug)]
 enum MarkdownFormatting {
@@ -179,9 +179,9 @@ fn main() -> std::io::Result<()> {
                         chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::LiContinues)];
                         parsing_stack_open_tags.push(TagToken::PreCode);
                         (11, 13)
-                    } else
-                    // child.starts_with("<code>") && child.find("<br>").is_some()
-                    {
+                    } else {
+                        // child.starts_with("<code>") && child.find("<br>").is_some()
+
                         assert!(child.ends_with("</code>"));
                         // XXX: We consider <code> with <br> in them as they were PreCode.
                         chunks.push(Chunk::MarkdownFormatting(MarkdownFormatting::PreCodeBegin));
