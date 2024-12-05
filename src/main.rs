@@ -1,5 +1,7 @@
+//! AoC Puzzle Description HTML <article> Fragment to Markdown Converter
+
 /*
- * Copyright (c) 2019, 2020 Erik Nordstrøm <erik@nordstroem.no>
+ * Copyright (c) 2019, 2020, 2023, 2024 Erik Nordstrøm <erik@nordstroem.no>
  *
  * Permission to use, copy, modify, and/or distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -14,10 +16,21 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-use clap::crate_version;
-use clap::load_yaml;
-use clap::App;
+use clap::Parser;
 use regex::Regex;
+use std::path::PathBuf;
+
+#[derive(Parser, Debug)]
+#[command(version)]
+struct Args {
+    /// Prefix empty lines of output with "///" and prefix non-empty lines of output with "/// ".
+    #[arg(short, long = "docstring-format")]
+    output_fmt_docstring: bool,
+
+    /// File with AoC Puzzle Description HTML <article> fragment.
+    #[arg()]
+    html_article_fragment_file: PathBuf,
+}
 
 #[derive(PartialEq, Copy, Clone, Debug)]
 enum TagToken {
@@ -107,13 +120,11 @@ enum PartRepr {
 }
 
 fn main() -> std::io::Result<()> {
-    let yaml = load_yaml!("cli.yaml");
-    let args = App::from_yaml(yaml).version(crate_version!()).get_matches();
+    let args = Args::parse();
 
-    let output_fmt_docstring = args.is_present("output_fmt_docstring");
+    let output_fmt_docstring = args.output_fmt_docstring;
 
-    let html_frag_str =
-        std::fs::read_to_string(args.value_of("html_article_fragment_file").unwrap())?;
+    let html_frag_str = std::fs::read_to_string(args.html_article_fragment_file)?;
     let html_frag_str = html_frag_str.trim_end();
 
     let (article_opening_tag, html_frag_str) = html_frag_str.split_at(26);
