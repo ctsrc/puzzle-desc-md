@@ -12,5 +12,5 @@ keywords = ["aoc", "advent-of-code", "aoc2019", "programming-puzzles"]
 edition = "2021"
 
 [dependencies]
-clap = { version = "4.5.23", features = ["derive"] }
-regex = "1.11.1"
+clap = { version = "4.6.10", features = ["derive"] }
+regex = "1.13.2"
