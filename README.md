@@ -2,10 +2,10 @@
 
 [![Crates.io](https://img.shields.io/crates/v/aoc-puzzle-desc-md.svg)](https://crates.io/crates/aoc-puzzle-desc-md)
 
-Convert [Advent of Code Puzzle Description HTML fragments](https://github.com/ctsrc/html-fragments-aoc-2019)
+Convert [Advent of Code Puzzle Description HTML fragments](https://github.com/ctsrc/aoc-html-fragments)
 to Markdown.
 
-See also: [Advent of Code 2019 Solutions](https://github.com/ctsrc/aoc-2019).
+See also: [Advent of Code Solutions](https://github.com/ctsrc/aoc).
 
 ## Usage
 
