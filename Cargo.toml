@@ -1,14 +1,14 @@
 [package]
 name = "aoc-puzzle-desc-md"
 publish = true
-description = "AoC'19 Puzzle Description HTML <article> Fragment to Markdown Converter"
+description = "AoC Puzzle Description HTML <article> Fragment to Markdown Converter"
 license = "ISC"
 readme = "README.md"
 repository = "https://github.com/ctsrc/puzzle-desc-md"
-version = "0.10.0"
+version = "0.11.0"
 authors = ["Erik Nordstrøm <erik@nordstroem.no>"]
 categories = ["command-line-utilities", "development-tools", "science"]
-keywords = ["aoc", "advent-of-code", "aoc2019", "programming-puzzles"]
+keywords = ["aoc", "advent-of-code", "programming-puzzles"]
 edition = "2021"
 
 [dependencies]
