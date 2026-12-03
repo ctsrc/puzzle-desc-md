@@ -26,11 +26,11 @@ cargo run -- path/to/fragment.htm
 ### Output Markdown with Rust docstring prefixes on every line
 
 ```bash
-aoc-puzzle-desc-md --docstring-format path/to/fragment.htm
+aoc-puzzle-desc-md --embed-in-docstring path/to/fragment.htm
 ```
 
 or via cargo
 
 ```bash
-cargo run -- --docstring-format path/to/fragment.htm
+cargo run -- --embed-in-docstring path/to/fragment.htm
 ```
