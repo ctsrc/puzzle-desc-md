@@ -1,7 +1,7 @@
 //! AoC Puzzle Description HTML <article> Fragment to Markdown Converter
 
 /*
- * Copyright (c) 2019, 2020, 2023, 2024 Erik Nordstrøm <erik@nordstroem.no>
+ * Copyright (c) 2019, 2020, 2023, 2024, 2026 Erik Nordstrøm <erik@nordstroem.no>
  *
  * Permission to use, copy, modify, and/or distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -49,7 +49,7 @@ const MD_CODE_LT: &str = "<";
 const MD_CODE_GT: &str = ">";
 const MD_A_TEXT_BEGIN: &str = "[";
 const MD_A_TEXT_END: &str = "]";
-const MD_A_URL_BEGIN: &str = "]";
+const MD_A_URL_BEGIN: &str = "(";
 const MD_A_URL_END: &str = ")";
 const MD_LI: &str = "  - ";
 const MD_LI_CONTINUES: &str = "    ";
