@@ -9,7 +9,7 @@ version = "0.11.1"
 authors = ["Erik Nordstrøm <erik@nordstroem.no>"]
 categories = ["command-line-utilities", "development-tools", "science"]
 keywords = ["aoc", "advent-of-code", "programming-puzzles"]
-edition = "2021"
+edition = "2024"
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
