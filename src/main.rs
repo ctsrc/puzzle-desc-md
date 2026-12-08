@@ -144,31 +144,33 @@ fn main() -> std::io::Result<()> {
 
     let mut parsing_stack_open_tags = vec![];
 
-    for line in html_frag_str.lines() {
+    for line in split_logical_lines(html_frag_str) {
         let line = if parsing_stack_open_tags.contains(&TagToken::PreCode) {
             line
         } else {
             line.trim()
         };
-        //println!("{}", line);
-        if let Some(stripped) = line.strip_prefix("<p>") {
-            let (line, p_closing_tag) = stripped.split_at(line.len() - 3 - 4);
-            assert_eq!(p_closing_tag, "</p>");
+
+        if let Some(rest) = line.strip_prefix("<p>") {
+            let inner = rest
+                .strip_suffix("</p>")
+                .unwrap_or_else(|| panic!("Paragraph does not end with </p>: {line}"));
             md_lines.push(vec![]);
             md_lines.push(convert_inner_text_to_markdown(
-                line,
+                inner,
                 &mut parsing_stack_open_tags,
             ));
         } else if line == "<ul>" {
             md_lines.push(vec![]);
         } else if line == "</ul>" {
-        } else if let Some(stripped) = line.strip_prefix("<li>") {
-            let (line, li_closing_tag) = stripped.split_at(line.len() - 4 - 5);
-            assert_eq!(li_closing_tag, "</li>");
+        } else if let Some(rest) = line.strip_prefix("<li>") {
+            let inner = rest
+                .strip_suffix("</li>")
+                .unwrap_or_else(|| panic!("List item does not end with </li>: {line}"));
 
             let mut chunks = vec![Chunk::MarkdownFormatting(MarkdownFormatting::Li)];
             let mut prev_repr = PartRepr::Either;
-            let children = split_text_at_outermost_tag_boundaries(line);
+            let children = split_text_at_outermost_tag_boundaries(inner);
             for child in children {
                 let cur_repr = if child.starts_with("<p>")
                     || child.starts_with("<pre><code>")
@@ -324,6 +326,53 @@ fn main() -> std::io::Result<()> {
     Ok(())
 }
 
+/// Splits the fragment into logical lines. A newline only ends a line when it
+/// is not inside a tag, so multi-line attribute values stay intact.
+/// Assumes literal `<` in text content is escaped as `&lt;`, as AoC HTML does.
+fn split_logical_lines(text: &str) -> Vec<&str> {
+    let mut lines = vec![];
+    let mut start = 0;
+    let mut in_tag = false;
+    let mut quote: Option<char> = None;
+
+    for (i, c) in text.char_indices() {
+        match c {
+            '<' if !in_tag => in_tag = true,
+            '>' if in_tag && quote.is_none() => in_tag = false,
+            '"' | '\'' if in_tag => match quote {
+                None => quote = Some(c),
+                Some(q) if q == c => quote = None,
+                Some(_) => {}
+            },
+            '\n' if !in_tag => {
+                lines.push(text[start..i].trim_end_matches('\r'));
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+
+    if start < text.len() {
+        lines.push(&text[start..]);
+    }
+    lines
+}
+
+/// Returns the byte index of the `>` that closes the tag at the start of `s`,
+/// ignoring any `>` inside a quoted attribute value.
+fn find_tag_end(s: &str) -> Option<usize> {
+    let mut quote: Option<char> = None;
+    for (i, c) in s.char_indices() {
+        match (quote, c) {
+            (None, '"') | (None, '\'') => quote = Some(c),
+            (Some(q), c) if c == q => quote = None,
+            (None, '>') => return Some(i),
+            _ => {}
+        }
+    }
+    None
+}
+
 /*
  * Second pass.
  */
@@ -378,7 +427,7 @@ fn split_text_at_outermost_tag_boundaries(text: &str) -> Vec<&str> {
             ret.push(part);
         }
 
-        let opening_tag_end_pos = text_remain.find('>').unwrap();
+        let opening_tag_end_pos = find_tag_end(text_remain).unwrap();
         let tag_name = get_tag_name(&text_remain[..=opening_tag_end_pos]);
 
         let closing_tag = ["</", tag_name, ">"].join("");
@@ -410,7 +459,7 @@ fn convert_inner_text_to_markdown<'a>(
             ret.append(&mut unescape(part, parsing_stack_open_tags));
         }
 
-        let opening_tag_end_pos = inner_text_remain.find('>').unwrap();
+        let opening_tag_end_pos = find_tag_end(inner_text_remain).unwrap();
         let (opening_tag, inner_text_remain) = inner_text_remain.split_at(opening_tag_end_pos + 1);
         let tag_name = get_tag_name(opening_tag);
 
@@ -472,39 +521,60 @@ fn convert_inner_text_to_markdown<'a>(
     ret
 }
 
-fn unescape<'a>(inner_text: &'a str, parsing_stack_open_tags: &ParsingStackOpenTags) -> Line<'a> {
-    if parsing_stack_open_tags.contains(&TagToken::PreCode)
-        || parsing_stack_open_tags.contains(&TagToken::Code)
-    {
-        let mut inner_text = inner_text;
-        let mut ret = vec![];
-
-        while let Some(fpos) = inner_text.find('&') {
-            ret.push(Chunk::TextNode(&inner_text[..fpos]));
-            inner_text = &inner_text[fpos + 1..];
-            let escape_code_end = inner_text.find(';').unwrap();
-
-            ret.push(match &inner_text[..escape_code_end] {
-                "lt" => Chunk::MarkdownFormatting(MarkdownFormatting::CodeLt),
-                "gt" => Chunk::MarkdownFormatting(MarkdownFormatting::CodeGt),
-                ec => panic!("Unknown escape code `{}'.", ec),
-            });
-
-            inner_text = &inner_text[escape_code_end + 1..];
-        }
-
-        if !inner_text.is_empty() {
-            ret.push(Chunk::TextNode(inner_text));
-        }
-
-        ret
-    } else {
-        vec![Chunk::TextNode(inner_text)]
+fn decode_entity(name: &str) -> Option<&'static str> {
+    match name {
+        "lt" => Some("<"),
+        "gt" => Some(">"),
+        "amp" => Some("&"),
+        "quot" => Some("\""),
+        "apos" | "#39" => Some("'"),
+        _ => None,
     }
 }
 
+fn unescape<'a>(inner_text: &'a str, parsing_stack_open_tags: &ParsingStackOpenTags) -> Line<'a> {
+    let in_code = parsing_stack_open_tags.contains(&TagToken::PreCode)
+        || parsing_stack_open_tags.contains(&TagToken::Code);
+
+    let mut ret = vec![];
+    let mut rest = inner_text;
+
+    while let Some(fpos) = rest.find('&') {
+        let after = &rest[fpos + 1..];
+        let Some(end) = after.find(';') else {
+            break; // lone '&' with no ';' is literal text
+        };
+
+        if fpos > 0 {
+            ret.push(Chunk::TextNode(&rest[..fpos]));
+        }
+
+        let name = &after[..end];
+        match (name, in_code) {
+            ("lt", true) => ret.push(Chunk::MarkdownFormatting(MarkdownFormatting::CodeLt)),
+            ("gt", true) => ret.push(Chunk::MarkdownFormatting(MarkdownFormatting::CodeGt)),
+            _ => match decode_entity(name) {
+                Some(s) => ret.push(Chunk::TextNode(s)),
+                None => panic!("Unknown escape code `{}'.", name),
+            },
+        }
+
+        rest = &after[end + 1..];
+    }
+
+    if !rest.is_empty() {
+        ret.push(Chunk::TextNode(rest));
+    }
+
+    ret
+}
+
 fn get_tag_name(text: &str) -> &str {
-    &text[1..text.find(' ').unwrap_or(text.find('>').unwrap())]
+    let end = text[1..]
+        .find(|c: char| c.is_whitespace() || c == '>')
+        .unwrap()
+        + 1;
+    &text[1..end]
 }
 
 fn push_md(ret: &mut Line, tag_token: &TagToken, opening: bool) {
@@ -520,5 +590,18 @@ fn push_md(ret: &mut Line, tag_token: &TagToken, opening: bool) {
         })),
         TagToken::Span => (), // we ignore the <span whatever=blah> opening and closing tags.
         TagToken::PreCode => unreachable!(), // <pre><code> and </code></pre> is not relevant in this context
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn multiline_attribute_stays_one_line() {
+        let input = "<p>a <span title=\"x\n  o\nooo\"><em>b</em></span>.</p>\n<p>next</p>";
+        let lines = split_logical_lines(input);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].ends_with("</p>"));
     }
 }
